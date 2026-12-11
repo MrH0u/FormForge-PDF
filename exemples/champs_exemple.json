@@ -1,0 +1,89 @@
+{
+  "titre": "Fiche d'inscription",
+  "champs": [
+    {
+      "page": 1,
+      "nom": "champ_1",
+      "libelle": "Nom",
+      "type": "texte",
+      "obligatoire": false,
+      "valeur": "",
+      "x": 0.2184,
+      "y": 0.133,
+      "largeur": 0.4872,
+      "hauteur": 0.0309
+    },
+    {
+      "page": 1,
+      "nom": "champ_2",
+      "libelle": "Prénom",
+      "type": "texte",
+      "obligatoire": false,
+      "valeur": "",
+      "x": 0.2184,
+      "y": 0.1924,
+      "largeur": 0.4872,
+      "hauteur": 0.0309
+    },
+    {
+      "page": 1,
+      "nom": "champ_3",
+      "libelle": "Date de naissance",
+      "type": "texte",
+      "obligatoire": false,
+      "valeur": "",
+      "x": 0.336,
+      "y": 0.2518,
+      "largeur": 0.2688,
+      "hauteur": 0.0309
+    },
+    {
+      "page": 1,
+      "nom": "champ_4",
+      "libelle": "Adresse",
+      "type": "texte",
+      "obligatoire": false,
+      "valeur": "",
+      "x": 0.2184,
+      "y": 0.3112,
+      "largeur": 0.6048,
+      "hauteur": 0.0309
+    },
+    {
+      "page": 1,
+      "nom": "champ_5",
+      "libelle": "Téléphone",
+      "type": "texte",
+      "obligatoire": false,
+      "valeur": "",
+      "x": 0.2688,
+      "y": 0.3706,
+      "largeur": 0.3864,
+      "hauteur": 0.0309
+    },
+    {
+      "page": 1,
+      "nom": "champ_6",
+      "libelle": "Remarques",
+      "type": "multiline",
+      "obligatoire": false,
+      "valeur": "",
+      "x": 0.2217,
+      "y": 0.4514,
+      "largeur": 0.598,
+      "hauteur": 0.095
+    },
+    {
+      "page": 1,
+      "nom": "champ_7",
+      "libelle": "Signature",
+      "type": "texte",
+      "obligatoire": false,
+      "valeur": "",
+      "x": 0.2184,
+      "y": 0.5844,
+      "largeur": 0.4536,
+      "hauteur": 0.0523
+    }
+  ]
+}

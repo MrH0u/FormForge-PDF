@@ -1,0 +1,11 @@
+{
+  "source": "document_exemple.pdf",
+  "dpi": 150,
+  "pages": [
+    {
+      "image": "page-001.png",
+      "largeur": 1241,
+      "hauteur": 1754
+    }
+  ]
+}

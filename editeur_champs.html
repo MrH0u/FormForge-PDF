@@ -1,0 +1,918 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Positionner les zones de texte</title>
+  <style>
+    :root {
+      --fond: #f4f6f9; --carte: #fff; --texte: #18212e; --muet: #64748b;
+      --accent: #2563eb; --bordure: #d8dee8; --zone: rgba(37, 99, 235, .16);
+    }
+    * { box-sizing: border-box; }
+    body { margin:0; background:var(--fond); color:var(--texte);
+           font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
+    .conteneur { max-width:1280px; margin:0 auto; padding:28px 20px 60px; }
+    h1 { margin:0 0 4px; font-size:25px; letter-spacing:-.02em; }
+    .sous-titre { color:var(--muet); margin:0 0 20px; }
+    .disposition { display:grid; grid-template-columns:minmax(0,1fr) 300px; gap:18px; align-items:start; }
+    @media (max-width:900px) { .disposition { grid-template-columns:1fr; } }
+    .carte { background:var(--carte); border:1px solid var(--bordure); border-radius:14px;
+             padding:18px; box-shadow:0 2px 10px rgba(20,35,60,.05); }
+    .depot { border:2px dashed var(--bordure); border-radius:12px; padding:22px; text-align:center;
+             background:var(--zone); cursor:pointer; }
+    .depot input { display:none; }
+    .depot strong { color:var(--accent); }
+    .depot small { display:block; color:var(--muet); margin-top:5px; }
+    .barre { display:flex; flex-wrap:wrap; gap:8px; margin:14px 0 0; }
+    button { font:inherit; font-weight:600; cursor:pointer; border:1px solid var(--bordure);
+             background:#fff; color:var(--texte); padding:9px 14px; border-radius:9px; }
+    button:hover:not(:disabled) { border-color:var(--accent); color:var(--accent); }
+    button:disabled { opacity:.45; cursor:not-allowed; }
+    button.primaire { background:var(--accent); border-color:var(--accent); color:#fff; }
+    button.primaire:hover:not(:disabled) { background:#1d4ed8; color:#fff; }
+    button.danger { color:#b91c1c; }
+    .page { position:relative; margin:0 0 20px; border:1px solid var(--bordure);
+            border-radius:8px; overflow:hidden; background:#fff; }
+    .page img { display:block; width:100%; height:auto; user-select:none; -webkit-user-drag:none; }
+    .page .titre-page { position:absolute; top:6px; left:6px; z-index:5; background:rgba(15,23,42,.75);
+                        color:#fff; padding:2px 8px; border-radius:5px; font-size:11px; pointer-events:none; }
+    .champ { position:absolute; z-index:3; background:var(--zone); border:2px solid var(--accent);
+             border-radius:4px; cursor:move; min-width:6px; min-height:6px; }
+    .champ.selectionne { border-color:#dc2626; background:rgba(220,38,38,.18); }
+    .champ .etiquette { position:absolute; top:-20px; left:0; max-width:100%; overflow:hidden;
+                        white-space:nowrap; text-overflow:ellipsis; background:var(--accent);
+                        color:#fff; font-size:10px; padding:1px 5px; border-radius:3px; pointer-events:none; }
+    .champ.selectionne .etiquette { background:#dc2626; }
+    .champ .poigne { position:absolute; right:-5px; bottom:-5px; width:11px; height:11px;
+                     background:var(--accent); border:2px solid #fff; border-radius:3px; cursor:nwse-resize; }
+    .champ.selectionne .poigne { background:#dc2626; }
+    .apercu { position:absolute; z-index:4; background:rgba(37,99,235,.25);
+              border:2px dashed var(--accent); border-radius:4px; pointer-events:none; }
+    .vide { color:var(--muet); font-style:italic; }
+    label.bloc { display:block; margin-bottom:12px; }
+    label.bloc > span { display:block; font-size:12px; font-weight:600; color:var(--muet); margin-bottom:4px; }
+    input[type=text], input[type=number], textarea, select {
+      width:100%; font:inherit; padding:8px 10px; border:1px solid var(--bordure);
+      border-radius:8px; color:var(--texte); background:#fff;
+    }
+    input[type=checkbox] { width:auto; }
+    .liste { max-height:230px; overflow:auto; border:1px solid var(--bordure); border-radius:8px; }
+    .liste button { display:block; width:100%; text-align:left; border:0; border-bottom:1px solid var(--bordure);
+                    border-radius:0; background:#fff; font-weight:400; padding:7px 10px; font-size:13px; }
+    .liste button.selectionne { background:#e0ebff; color:var(--accent); font-weight:600; }
+    .aligner { display:grid; grid-template-columns:repeat(4,1fr); gap:5px; }
+    .aligner button { padding:7px 2px; font-size:15px; line-height:1; }
+    .aligner button.actif { border-color:var(--accent); background:#e0ebff; color:var(--accent); }
+    .nb-selection { font-size:12px; color:var(--accent); font-weight:600; margin:0 0 6px; }
+    button.mode-actif { background:#0f766e; border-color:#0f766e; color:#fff; }
+    .tableau-inputs { display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-bottom:7px; }
+    .tableau-inputs label span { font-size:11px; color:var(--muet); display:block; margin-bottom:2px; }
+    .liste button:last-child { border-bottom:0; }
+    .message { margin:10px 0 0; color:var(--muet); font-size:13px; }
+    .message.erreur { color:#b91c1c; }
+    .pied { color:var(--muet); font-size:13px; margin-top:20px; }
+    code { background:#e9edf4; padding:1px 5px; border-radius:4px; font-size:12px; }
+  </style>
+</head>
+<body>
+  <div class="conteneur">
+    <h1>Positionner les zones de texte</h1>
+    <p class="sous-titre">Chargez les pages préparées, dessinez les zones sur le document, puis exportez <code>champs.json</code>.</p>
+
+    <div class="disposition">
+      <div>
+        <div class="carte">
+          <div class="depot" id="depot">
+            <input type="file" id="images" accept="image/*" multiple>
+            <strong>Choisir les pages (PNG)</strong>
+            <small> Les fichiers <code>page-001.png</code>, <code>page-002.png</code>… créés par <code>preparer.py</code>, dans l'ordre.</small>
+          </div>
+          <div class="barre" id="barre" hidden>
+            <button type="button" id="annuler">Annuler la dernière zone</button>
+            <button type="button" id="tout-effacer">Tout effacer</button>
+          </div>
+          <p class="message" id="message"></p>
+          <div id="pages"></div>
+        </div>
+      </div>
+
+      <div class="carte">
+        <h2 style="margin:0 0 12px;font-size:16px;">Propriétés</h2>
+        <label class="bloc"><span>Titre du formulaire</span>
+          <input type="text" id="titre" value="Formulaire" placeholder="Ex. Fiche d'inscription">
+        </label>
+        <label class="bloc"><span>Libellé du champ</span>
+          <input type="text" id="libelle" placeholder="Ex. Nom" disabled>
+        </label>
+        <label class="bloc"><span>Type</span>
+          <select id="type" disabled>
+            <option value="texte">Texte (une ligne)</option>
+            <option value="multiline">Zone de texte (plusieurs lignes)</option>
+          </select>
+        </label>
+        <label class="bloc"><span>Taille de police (pt)</span>
+          <input type="number" id="taille" min="6" max="72" step="1" placeholder="Auto" disabled>
+        </label>
+        <label class="bloc" style="display:flex;gap:8px;align-items:center;">
+          <input type="checkbox" id="obligatoire" disabled> <span style="margin:0;">Champ obligatoire</span>
+        </label>
+        <label class="bloc"><span>Valeur par défaut</span>
+          <textarea id="valeur" rows="2" disabled></textarea>
+        </label>
+        <button type="button" class="danger" id="supprimer" style="width:100%;margin-bottom:12px;" disabled>Supprimer le champ</button>
+
+        <div style="border-top:1px solid var(--bordure);padding-top:12px;margin-bottom:12px;">
+          <h3 style="margin:0 0 8px;font-size:13px;color:var(--muet);text-transform:uppercase;letter-spacing:.08em;">Tableau de remplissage</h3>
+          <div class="tableau-inputs">
+            <label><span>Lignes</span><input type="number" id="nb-lignes" min="1" max="50" value="5"></label>
+            <label><span>Colonnes</span><input type="number" id="nb-colonnes" min="1" max="20" value="4"></label>
+          </div>
+          <label class="bloc"><span>En-têtes (séparés par une virgule)</span>
+            <input type="text" id="entetes" placeholder="Désignation, Quantités, État du stock, Observations">
+          </label>
+          <label class="bloc"><span>Type de cellule</span>
+            <select id="type-cellule">
+              <option value="texte">Texte (une ligne)</option>
+              <option value="multiline">Zone de texte (plusieurs lignes)</option>
+            </select>
+          </label>
+          <button type="button" id="bouton-tableau" style="width:100%;">Dessiner le tableau</button>
+        </div>
+
+        <div style="border-top:1px solid var(--bordure);padding-top:12px;margin-bottom:12px;">
+          <h3 style="margin:0 0 6px;font-size:13px;color:var(--muet);text-transform:uppercase;letter-spacing:.08em;">Aligner les zones</h3>
+          <p class="nb-selection" id="nb-selection">Sélectionnez 2 zones ou plus (Ctrl/⌘ + clic).</p>
+          <div class="aligner">
+            <button type="button" id="align-gauche" title="Aligner à gauche" disabled>⬅</button>
+            <button type="button" id="align-centre-h" title="Centrer horizontalement" disabled>↔</button>
+            <button type="button" id="align-droite" title="Aligner à droite" disabled>➡</button>
+            <button type="button" id="align-haut" title="Aligner en haut" disabled>⬆</button>
+            <button type="button" id="align-centre-v" title="Centrer verticalement" disabled>↕</button>
+            <button type="button" id="align-bas" title="Aligner en bas" disabled>⬇</button>
+            <button type="button" id="distribuer-h" title="Répartir horizontalement" disabled>⇤ ⇥</button>
+            <button type="button" id="distribuer-v" title="Répartir verticalement" disabled>⇡ ⇣</button>
+          </div>
+        </div>
+
+        <div style="border-top:1px solid var(--bordure);padding-top:12px;margin-bottom:12px;">
+          <h3 style="margin:0 0 6px;font-size:13px;color:var(--muet);text-transform:uppercase;letter-spacing:.08em;">Position & taille (sélection multiple)</h3>
+          <p class="nb-selection" id="nb-selection-2">Sélectionnez au moins une zone.</p>
+          <div class="tableau-inputs">
+            <label><span>X (%)</span><input type="number" id="sel-x" min="0" max="100" step="0.1" value="0"></label>
+            <label><span>Y (%)</span><input type="number" id="sel-y" min="0" max="100" step="0.1" value="0"></label>
+            <label><span>Largeur (%)</span><input type="number" id="sel-w" min="0" max="100" step="0.1" value="10"></label>
+            <label><span>Hauteur (%)</span><input type="number" id="sel-h" min="0" max="100" step="0.1" value="3"></label>
+          </div>
+          <button type="button" id="appliquer-position" style="width:100%;margin-bottom:5px;" disabled>Appliquer X / Y à la sélection</button>
+          <button type="button" id="appliquer-taille" style="width:100%;" disabled>Appliquer largeur / hauteur à la sélection</button>
+          <div class="tableau-inputs" style="margin-top:10px;">
+            <label><span>Décalage X (%)</span><input type="number" id="dec-x" step="0.1" value="0"></label>
+            <label><span>Décalage Y (%)</span><input type="number" id="dec-y" step="0.1" value="0"></label>
+            <label><span>+ largeur (%)</span><input type="number" id="dec-w" step="0.1" value="0"></label>
+            <label><span>+ hauteur (%)</span><input type="number" id="dec-h" step="0.1" value="0"></label>
+          </div>
+          <button type="button" id="decaler-selection" style="width:100%;margin-bottom:5px;" disabled>Déplacer la sélection de</button>
+          <button type="button" id="redimensionner-selection" style="width:100%;" disabled>Redimensionner la sélection de</button>
+        </div>
+
+        <h3 style="margin:16px 0 8px;font-size:13px;color:var(--muet);text-transform:uppercase;letter-spacing:.08em;">Zones créées</h3>
+        <div class="liste" id="liste"><span class="vide" style="display:block;padding:10px;">Aucune zone</span></div>
+
+        <div style="margin-top:16px;border-top:1px solid var(--bordure);padding-top:14px;">
+          <label class="bloc"><span>Reprendre une configuration</span>
+            <input type="file" id="importer-champs" accept="application/json,.json">
+          </label>
+          <button type="button" class="primaire" id="exporter" style="width:100%;" disabled>Exporter champs.json</button>
+          <button type="button" class="primaire" id="generer-pdf" style="width:100%;margin-top:8px;background:#0f766e;border-color:#0f766e;" disabled>Générer le PDF remplissable</button>
+        </div>
+      </div>
+    </div>
+
+    <p class="pied"> Astuce : pour remplir un tableau, indiquez le nombre de lignes/colonnes et cliquez sur
+      <strong>Dessiner le tableau</strong>, puis tracez son cadre sur la page : une zone est créée dans chaque cellule.
+      Glissez une zone pour la déplacer, utilisez le coin inférieur droit pour la redimensionner.
+      <code>Ctrl/⌘ + clic</code> (ou <code>Ctrl/⌘ + A</code>) pour sélectionner plusieurs zones : vous pouvez alors
+      les déplacer ensemble par glisser-déposer ou par la poigne, utiliser <strong>Aligner les zones</strong> et
+      <strong>Position &amp; taille</strong> (valeurs exactes en % ou décalages). <code>Suppr</code> efface la sélection.</p>
+  </div>
+
+  <script src="vendor/pdf-lib.min.js"></script>
+  <script>
+    const depot = document.getElementById('depot');
+    const inputImages = document.getElementById('images');
+    const conteneurPages = document.getElementById('pages');
+    const barre = document.getElementById('barre');
+    const message = document.getElementById('message');
+    const liste = document.getElementById('liste');
+    const titre = document.getElementById('titre');
+    const libelle = document.getElementById('libelle');
+    const typeChamp = document.getElementById('type');
+    const taille = document.getElementById('taille');
+    const obligatoire = document.getElementById('obligatoire');
+    const valeur = document.getElementById('valeur');
+    const supprimer = document.getElementById('supprimer');
+    const boutonExporter = document.getElementById('exporter');
+    const boutonGenerer = document.getElementById('generer-pdf');
+    const boutonTableau = document.getElementById('bouton-tableau');
+    const nbLignes = document.getElementById('nb-lignes');
+    const nbColonnes = document.getElementById('nb-colonnes');
+    const entetes = document.getElementById('entetes');
+    const typeCellule = document.getElementById('type-cellule');
+    const proprietes = [libelle, typeChamp, taille, obligatoire, valeur, supprimer];
+
+    let pages = [];
+    let champs = [];
+    let selection = null;
+    let selectionSet = new Set();
+    let prochainNumero = 1;
+    let modeTableau = false;
+    let tableauCount = 1;
+    const boutonsAlignement = [
+      document.getElementById('align-gauche'), document.getElementById('align-centre-h'),
+      document.getElementById('align-droite'), document.getElementById('align-haut'),
+      document.getElementById('align-centre-v'), document.getElementById('align-bas'),
+      document.getElementById('distribuer-h'), document.getElementById('distribuer-v'),
+      document.getElementById('appliquer-position'), document.getElementById('appliquer-taille'),
+      document.getElementById('decaler-selection'), document.getElementById('redimensionner-selection')
+    ];
+    const selX = document.getElementById('sel-x');
+    const selY = document.getElementById('sel-y');
+    const selW = document.getElementById('sel-w');
+    const selH = document.getElementById('sel-h');
+    const decX = document.getElementById('dec-x');
+    const decY = document.getElementById('dec-y');
+    const decW = document.getElementById('dec-w');
+    const decH = document.getElementById('dec-h');
+    let signatureSelection = '';
+
+    function dire(texte, estErreur = false) {
+      message.textContent = texte;
+      message.classList.toggle('erreur', estErreur);
+    }
+
+    function rendrePages() {
+      conteneurPages.innerHTML = '';
+      pages.forEach((page, index) => {
+        const bloc = document.createElement('div');
+        bloc.className = 'page';
+        bloc.dataset.page = String(index + 1);
+        const img = document.createElement('img');
+        img.src = page.url;
+        img.alt = 'Page ' + (index + 1);
+        img.draggable = false;
+        bloc.appendChild(img);
+        const etiquettePage = document.createElement('div');
+        etiquettePage.className = 'titre-page';
+        etiquettePage.textContent = 'Page ' + (index + 1);
+        bloc.appendChild(etiquettePage);
+        bloc.addEventListener('pointerdown', demarrerCreation);
+        conteneurPages.appendChild(bloc);
+      });
+      rendreChamps();
+    }
+
+    function rendreChamps() {
+      document.querySelectorAll('.champ').forEach(e => e.remove());
+      champs.forEach(champ => {
+        const element = document.createElement('div');
+        element.className = 'champ' + (selectionSet.has(champ) ? ' selectionne' : '');
+        element.dataset.nom = champ.nom;
+        element.style.left = (champ.x * 100) + '%';
+        element.style.top = (champ.y * 100) + '%';
+        element.style.width = (champ.largeur * 100) + '%';
+        element.style.height = (champ.hauteur * 100) + '%';
+        const etiquette = document.createElement('div');
+        etiquette.className = 'etiquette';
+        etiquette.textContent = champ.libelle || champ.nom;
+        element.appendChild(etiquette);
+        const poigne = document.createElement('div');
+        poigne.className = 'poigne';
+        element.appendChild(poigne);
+        element.addEventListener('pointerdown', e => {
+          e.stopPropagation();
+          if (e.ctrlKey || e.metaKey) { selectionner(champ, true); return; }
+          if (!selectionSet.has(champ) || selectionSet.size <= 1) selectionner(champ, false);
+          else { selection = champ; afficherProprietes(champ); }
+          demarrerDeplacement(e, champ, 'deplacer');
+        });
+        poigne.addEventListener('pointerdown', e => {
+          e.stopPropagation();
+          if (e.ctrlKey || e.metaKey) { selectionner(champ, true); return; }
+          if (!selectionSet.has(champ) || selectionSet.size <= 1) selectionner(champ, false);
+          else { selection = champ; afficherProprietes(champ); }
+          demarrerDeplacement(e, champ, 'redimensionner');
+        });
+        const page = conteneurPages.querySelector('[data-page="' + champ.page + '"]');
+        if (page) page.appendChild(element);
+      });
+      rendreListe();
+      majAlignement();
+    }
+
+    function rendreListe() {
+      liste.innerHTML = '';
+      if (!champs.length) {
+        const vide = document.createElement('span');
+        vide.className = 'vide';
+        vide.style.display = 'block';
+        vide.style.padding = '10px';
+        vide.textContent = 'Aucune zone';
+        liste.appendChild(vide);
+      }
+      champs.forEach(champ => {
+        const bouton = document.createElement('button');
+        bouton.type = 'button';
+        bouton.textContent = 'Page ' + champ.page + ' — ' + (champ.libelle || champ.nom);
+        bouton.className = selectionSet.has(champ) ? 'selectionne' : '';
+        bouton.addEventListener('click', e => {
+          selectionner(champ, e.ctrlKey || e.metaKey);
+          const page = conteneurPages.querySelector('[data-page="' + champ.page + '"]');
+          if (page) page.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        });
+        liste.appendChild(bouton);
+      });
+    }
+
+    function selectionner(champ, ajouter = false) {
+      if (ajouter) {
+        if (selectionSet.has(champ)) selectionSet.delete(champ);
+        else selectionSet.add(champ);
+        if (!selectionSet.has(champ) && selectionSet.size) selection = [...selectionSet][selectionSet.size - 1];
+      } else {
+        selectionSet = new Set([champ]);
+        selection = champ;
+      }
+      selection = champ;
+      afficherProprietes(champ);
+      rendreChamps();
+    }
+
+    function afficherProprietes(champ) {
+      if (!champ) return;
+      proprietes.forEach(p => p.disabled = false);
+      libelle.value = champ.libelle || '';
+      typeChamp.value = champ.type || 'texte';
+      taille.value = champ.taille_police || '';
+      obligatoire.checked = !!champ.obligatoire;
+      valeur.value = champ.valeur || '';
+    }
+
+    function effacerSelection() {
+      selection = null;
+      selectionSet = new Set();
+      propertesOff();
+      boutonsAlignement.forEach(b => b.disabled = true);
+      signatureSelection = '';
+      document.getElementById('nb-selection').textContent = 'Sélectionnez 2 zones ou plus (Ctrl/⌘ + clic).';
+      document.getElementById('nb-selection-2').textContent = 'Sélectionnez au moins une zone.';
+    }
+
+    function majAlignement() {
+      const zones = zonesSelectionnees();
+      const groupes = new Set(zones.map(c => c.page));
+      const pretAlign = zones.length >= 2 && groupes.size === 1;
+      boutonsAlignement.forEach((b, i) => b.disabled = i < 8 ? !pretAlign : zones.length < 1);
+
+      const txt = document.getElementById('nb-selection');
+      if (zones.length < 2) txt.textContent = 'Sélectionnez 2 zones ou plus (Ctrl/⌘ + clic).';
+      else if (groupes.size > 1) txt.textContent = 'Les zones doivent être sur la même page.';
+      else txt.textContent = zones.length + ' zones sélectionnées sur la page ' + [...groupes][0] + '.';
+
+      const txt2 = document.getElementById('nb-selection-2');
+      txt2.textContent = zones.length
+        ? zones.length + ' zone(s) sélectionnée(s) — les modifications s’appliquent à toutes.'
+        : 'Sélectionnez au moins une zone.';
+
+      const signature = zones.map(c => c.nom).sort().join('|');
+      if (signature !== signatureSelection && zones.length) {
+        signatureSelection = signature;
+        const minX = Math.min(...zones.map(c => c.x));
+        const minY = Math.min(...zones.map(c => c.y));
+        const maxX = Math.max(...zones.map(c => c.x + c.largeur));
+        const maxY = Math.max(...zones.map(c => c.y + c.hauteur));
+        const moyW = zones.reduce((s, c) => s + c.largeur, 0) / zones.length;
+        const moyH = zones.reduce((s, c) => s + c.hauteur, 0) / zones.length;
+        selX.value = (minX * 100).toFixed(1);
+        selY.value = (minY * 100).toFixed(1);
+        selW.value = (moyW * 100).toFixed(1);
+        selH.value = (moyH * 100).toFixed(1);
+        decX.value = decY.value = decW.value = decH.value = 0;
+      }
+    }
+
+    function coordonnees(event, bloc) {
+      const rect = bloc.querySelector('img').getBoundingClientRect();
+      return {
+        x: Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width)),
+        y: Math.min(1, Math.max(0, (event.clientY - rect.top) / rect.height))
+      };
+    }
+
+    function activerModeTableau() {
+      if (!pages.length) { dire('Chargez d’abord les pages du document.', true); return; }
+      modeTableau = !modeTableau;
+      boutonTableau.classList.toggle('mode-actif', modeTableau);
+      dire(modeTableau
+        ? 'Tracez le rectangle du tableau sur la page (les lignes et colonnes seront réparties automatiquement).'
+        : 'Mode tableau désactivé.');
+    }
+
+    function quitterModeTableau() {
+      modeTableau = false;
+      boutonTableau.classList.remove('mode-actif');
+    }
+
+    function creerTableau(page, rect) {
+      const lignes = Math.min(50, Math.max(1, parseInt(nbLignes.value, 10) || 5));
+      const colonnes = Math.min(20, Math.max(1, parseInt(nbColonnes.value, 10) || 4));
+      const titres = entetes.value.split(',').map(s => s.trim()).filter(Boolean);
+      const type = typeCellule.value === 'multiline' ? 'multiline' : 'texte';
+      const prefix = 'tab' + tableauCount++;
+      const crees = [];
+      const pasX = rect.largeur / colonnes;
+      const pasY = rect.hauteur / lignes;
+
+      for (let ligne = 1; ligne <= lignes; ligne++) {
+        const y0 = arrondir(rect.y + (ligne - 1) * pasY);
+        const y1 = arrondir(rect.y + ligne * pasY);
+        for (let colonne = 1; colonne <= colonnes; colonne++) {
+          const x0 = arrondir(rect.x + (colonne - 1) * pasX);
+          const x1 = arrondir(rect.x + colonne * pasX);
+          crees.push({
+            page,
+            nom: prefix + '_' + ligne + '_' + colonne,
+            libelle: (titres[colonne - 1] || ('Colonne ' + colonne)) + ' — ligne ' + ligne,
+            type,
+            obligatoire: false,
+            valeur: '',
+            x: x0,
+            y: y0,
+            largeur: +Math.max(0.001, x1 - x0).toFixed(4),
+            hauteur: +Math.max(0.001, y1 - y0).toFixed(4),
+            taille_police: type === 'multiline' ? 9 : null
+          });
+        }
+      }
+      champs.push(...crees);
+      selectionSet = new Set(crees);
+      selection = crees[0];
+      libelle.value = crees[0].libelle;
+      typeChamp.value = type;
+      taille.value = crees[0].taille_police || '';
+      obligatoire.checked = false;
+      valeur.value = '';
+      proprietes.forEach(p => p.disabled = false);
+      rendreChamps();
+      dire('Tableau ajouté : ' + crees.length + ' champs (' + lignes + ' lignes × ' + colonnes + ' colonnes).');
+    }
+
+    boutonTableau.addEventListener('click', activerModeTableau);
+
+    function demarrerCreation(event) {
+      if (event.target !== event.currentTarget && event.target.tagName !== 'IMG') return;
+      const bloc = event.currentTarget;
+      const debut = coordonnees(event, bloc);
+      const apercu = document.createElement('div');
+      apercu.className = 'apercu';
+      bloc.appendChild(apercu);
+      event.preventDefault();
+
+      const deplacement = e => {
+        const point = coordonnees(e, bloc);
+        const x = Math.min(debut.x, point.x), y = Math.min(debut.y, point.y);
+        const largeur = Math.abs(point.x - debut.x), hauteur = Math.abs(point.y - debut.y);
+        apercu.style.left = (x * 100) + '%';
+        apercu.style.top = (y * 100) + '%';
+        apercu.style.width = (largeur * 100) + '%';
+        apercu.style.height = (hauteur * 100) + '%';
+      };
+      const fin = e => {
+        document.removeEventListener('pointermove', deplacement);
+        document.removeEventListener('pointerup', fin);
+        apercu.remove();
+        const point = coordonnees(e, bloc);
+        const x = Math.min(debut.x, point.x), y = Math.min(debut.y, point.y);
+        const largeur = Math.abs(point.x - debut.x), hauteur = Math.abs(point.y - debut.y);
+        if (largeur < 0.01 || hauteur < 0.005) return;
+        if (modeTableau) {
+          creerTableau(Number(bloc.dataset.page), { x, y, largeur, hauteur });
+          quitterModeTableau();
+          return;
+        }
+        const champ = {
+          page: Number(bloc.dataset.page),
+          nom: 'champ_' + prochainNumero++,
+          libelle: 'Champ ' + (champs.length + 1),
+          type: 'texte',
+          obligatoire: false,
+          valeur: '',
+          x: +x.toFixed(4), y: +y.toFixed(4),
+          largeur: +largeur.toFixed(4), hauteur: +hauteur.toFixed(4)
+        };
+        champs.push(champ);
+        selectionner(champ);
+        dire('Zone ajoutée. Modifiez son libellé à droite.');
+      };
+      document.addEventListener('pointermove', deplacement);
+      document.addEventListener('pointerup', fin);
+    }
+
+    function demarrerDeplacement(event, champ, mode) {
+      const bloc = conteneurPages.querySelector('[data-page="' + champ.page + '"]');
+      const debut = coordonnees(event, bloc);
+      const groupe = (mode === 'deplacer' && selectionSet.size > 1 && selectionSet.has(champ))
+        ? [...selectionSet].filter(c => c.page === champ.page) : [champ];
+      const originaux = groupe.map(c => ({ c, x: c.x, y: c.y, largeur: c.largeur, hauteur: c.hauteur }));
+      event.preventDefault();
+
+      const deplacement = e => {
+        const point = coordonnees(e, bloc);
+        const dx = point.x - debut.x, dy = point.y - debut.y;
+        if (mode === 'deplacer') {
+          originaux.forEach(o => {
+            o.c.x = Math.min(1 - o.largeur, Math.max(0, o.x + dx));
+            o.c.y = Math.min(1 - o.hauteur, Math.max(0, o.y + dy));
+          });
+        } else {
+          originaux.forEach(o => {
+            o.c.largeur = Math.min(1 - o.x, Math.max(0.01, o.largeur + dx));
+            o.c.hauteur = Math.min(1 - o.y, Math.max(0.005, o.hauteur + dy));
+          });
+        }
+        rendreChamps();
+      };
+      const fin = () => {
+        document.removeEventListener('pointermove', deplacement);
+        document.removeEventListener('pointerup', fin);
+      };
+      document.addEventListener('pointermove', deplacement);
+      document.addEventListener('pointerup', fin);
+    }
+
+    inputImages.addEventListener('change', e => {
+      const fichiers = [...e.target.files].filter(f => f.type.startsWith('image/'));
+      pages.forEach(p => URL.revokeObjectURL(p.url));
+      pages = fichiers.map(f => ({ nom: f.name, fichier: f, url: URL.createObjectURL(f) }));
+      champs = [];
+      effacerSelection();
+      prochainNumero = 1;
+      tableauCount = 1;
+      quitterModeTableau();
+      if (!pages.length) { conteneurPages.innerHTML = ''; dire('Aucune image sélectionnée.', true); return; }
+      rendrePages();
+      propertesOff();
+      dire(pages.length + ' page(s) chargée(s). Tracez une zone en maintenant le bouton de la souris.');
+    });
+
+    function propertesOff() {
+      proprietes.forEach(p => p.disabled = true);
+      [libelle, typeChamp, taille, valeur].forEach(p => p.value = '');
+      obligatoire.checked = false;
+    }
+
+    [libelle, typeChamp, taille, obligatoire, valeur].forEach(control => {
+      control.addEventListener('input', () => {
+        if (!selection) return;
+        const cibles = control === libelle ? [selection] : zonesSelectionnees();
+        cibles.forEach(c => {
+          if (control === libelle) c.libelle = libelle.value;
+          if (control === typeChamp) c.type = typeChamp.value;
+          if (control === taille) c.taille_police = taille.value ? Number(taille.value) : null;
+          if (control === obligatoire) c.obligatoire = obligatoire.checked;
+          if (control === valeur) c.valeur = valeur.value;
+        });
+        rendreChamps();
+      });
+    });
+
+    supprimer.addEventListener('click', () => {
+      if (!selectionSet.size) return;
+      champs = champs.filter(c => !selectionSet.has(c));
+      effacerSelection();
+      rendreChamps();
+    });
+
+    document.getElementById('annuler').addEventListener('click', () => {
+      if (!champs.length) return;
+      champs.pop();
+      effacerSelection();
+      rendreChamps();
+    });
+
+    document.getElementById('tout-effacer').addEventListener('click', () => {
+      if (!confirm('Effacer toutes les zones ?')) return;
+      champs = [];
+      tableauCount = 1;
+      quitterModeTableau();
+      effacerSelection();
+      rendreChamps();
+    });
+
+    document.addEventListener('keydown', e => {
+      if ((e.key === 'Delete' || e.key === 'Backspace') && selectionSet.size &&
+          !['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) {
+        e.preventDefault();
+        supprimer.click();
+      }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'a' &&
+          !['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) {
+        e.preventDefault();
+        selectionSet = new Set(champs);
+        selection = champs[champs.length - 1] || null;
+        rendreChamps();
+      }
+    });
+
+    const arrondir = valeur => +Math.min(1, Math.max(0, valeur)).toFixed(4);
+
+    function zonesSelectionnees() {
+      return [...selectionSet].filter(c => champs.includes(c));
+    }
+
+    function aligner(mode) {
+      const zones = zonesSelectionnees();
+      const page = zones[0] && zones[0].page;
+      if (zones.length < 2 || zones.some(c => c.page !== page)) return;
+      const minX = Math.min(...zones.map(c => c.x));
+      const maxDroite = Math.max(...zones.map(c => c.x + c.largeur));
+      const minY = Math.min(...zones.map(c => c.y));
+      const maxBas = Math.max(...zones.map(c => c.y + c.hauteur));
+      const centreX = (minX + maxDroite) / 2;
+      const centreY = (minY + maxBas) / 2;
+      zones.forEach(c => {
+        if (mode === 'gauche') c.x = minX;
+        if (mode === 'centre-h') c.x = centreX - c.largeur / 2;
+        if (mode === 'droite') c.x = maxDroite - c.largeur;
+        if (mode === 'haut') c.y = minY;
+        if (mode === 'centre-v') c.y = centreY - c.hauteur / 2;
+        if (mode === 'bas') c.y = maxBas - c.hauteur;
+        c.x = arrondir(c.x);
+        c.y = arrondir(c.y);
+      });
+      rendreChamps();
+      dire(zones.length + ' zones alignées (' + mode + ').');
+    }
+
+    function distribuer(axe) {
+      const zones = zonesSelectionnees();
+      const page = zones[0] && zones[0].page;
+      if (zones.length < 3 || zones.some(c => c.page !== page)) {
+        dire('Sélectionnez au moins 3 zones sur la même page pour les répartir.', true);
+        return;
+      }
+      if (axe === 'h') zones.sort((a, b) => a.x - b.x);
+      else zones.sort((a, b) => a.y - b.y);
+
+      const premiere = zones[0], derniere = zones[zones.length - 1];
+      const position = axe === 'h' ? 'x' : 'y';
+      const taille = axe === 'h' ? 'largeur' : 'hauteur';
+      const debut = premiere[position];
+      const fin = derniere[position] + derniere[taille];
+      const occupe = zones.reduce((somme, c) => somme + c[taille], 0);
+      const ecart = (fin - debut - occupe) / (zones.length - 1);
+      let curseur = debut;
+      zones.forEach(c => {
+        c[position] = arrondir(curseur);
+        curseur += c[taille] + ecart;
+      });
+      rendreChamps();
+      dire(zones.length + ' zones réparties ' + (axe === 'h' ? 'horizontalement' : 'verticalement') + '.');
+    }
+
+    const actionsAlignement = {
+      'align-gauche': () => aligner('gauche'),
+      'align-centre-h': () => aligner('centre-h'),
+      'align-droite': () => aligner('droite'),
+      'align-haut': () => aligner('haut'),
+      'align-centre-v': () => aligner('centre-v'),
+      'align-bas': () => aligner('bas'),
+      'distribuer-h': () => distribuer('h'),
+      'distribuer-v': () => distribuer('v')
+    };
+    Object.entries(actionsAlignement).forEach(([id, action]) => {
+      document.getElementById(id).addEventListener('click', action);
+    });
+
+    const pct = (champ, defaut = 0) => {
+      const valeur = parseFloat(champ.value);
+      return Number.isFinite(valeur) ? valeur / 100 : defaut;
+    };
+    const arrondirTaille = valeur => +Math.min(1, Math.max(0.001, valeur)).toFixed(4);
+
+    document.getElementById('appliquer-position').addEventListener('click', () => {
+      const zones = zonesSelectionnees();
+      const x = pct(selX), y = pct(selY);
+      zones.forEach(c => { c.x = arrondir(x); c.y = arrondir(y); });
+      rendreChamps();
+      dire('Position X=' + selX.value + '% / Y=' + selY.value + '% appliquée à ' + zones.length + ' zone(s).');
+    });
+
+    document.getElementById('appliquer-taille').addEventListener('click', () => {
+      const zones = zonesSelectionnees();
+      const w = pct(selW, 0.1), h = pct(selH, 0.03);
+      zones.forEach(c => {
+        c.largeur = arrondirTaille(Math.min(w, 1 - c.x));
+        c.hauteur = arrondirTaille(Math.min(h, 1 - c.y));
+      });
+      rendreChamps();
+      dire('Taille ' + selW.value + '% × ' + selH.value + '% appliquée à ' + zones.length + ' zone(s).');
+    });
+
+    document.getElementById('decaler-selection').addEventListener('click', () => {
+      const zones = zonesSelectionnees();
+      const dx = pct(decX), dy = pct(decY);
+      zones.forEach(c => {
+        c.x = arrondir(Math.min(c.x + dx, 1 - c.largeur));
+        c.y = arrondir(Math.min(c.y + dy, 1 - c.hauteur));
+      });
+      rendreChamps();
+      dire(zones.length + ' zone(s) déplacée(s) de ' + decX.value + '% / ' + decY.value + '%.');
+    });
+
+    document.getElementById('redimensionner-selection').addEventListener('click', () => {
+      const zones = zonesSelectionnees();
+      const dw = pct(decW), dh = pct(decH);
+      zones.forEach(c => {
+        c.largeur = arrondirTaille(Math.min(c.largeur + dw, 1 - c.x));
+        c.hauteur = arrondirTaille(Math.min(c.hauteur + dh, 1 - c.y));
+      });
+      rendreChamps();
+      dire(zones.length + ' zone(s) redimensionnée(s) de ' + decW.value + '% / ' + decH.value + '%.');
+    });
+
+    document.getElementById('importer-champs').addEventListener('change', async e => {
+      const fichier = e.target.files[0];
+      if (!fichier) return;
+      try {
+        const config = JSON.parse(await fichier.text());
+        titre.value = config.titre || 'Formulaire';
+        champs = (config.champs || []).map(c => ({
+          page: Number(c.page) || 1,
+          nom: String(c.nom || 'champ_' + prochainNumero++),
+          libelle: String(c.libelle || ''),
+          type: c.type === 'multiline' ? 'multiline' : 'texte',
+          obligatoire: !!c.obligatoire,
+          valeur: String(c.valeur || ''),
+          taille_police: c.taille_police ? Number(c.taille_police) : null,
+          x: Number(c.x), y: Number(c.y),
+          largeur: Number(c.largeur), hauteur: Number(c.hauteur)
+        }));
+        prochainNumero = champs.length + 1;
+        tableauCount = champs.length + 1;
+        quitterModeTableau();
+        effacerSelection();
+        rendreChamps();
+        dire('Configuration importée : ' + champs.length + ' zone(s). Vérifiez l’ordre des pages.');
+      } catch (erreur) {
+        dire('Fichier JSON invalide : ' + erreur.message, true);
+      }
+    });
+
+    boutonExporter.addEventListener('click', () => {
+      const donnees = {
+        titre: titre.value || 'Formulaire',
+        champs: champs.map(c => {
+          const sortie = {
+            page: c.page, nom: c.nom, libelle: c.libelle, type: c.type,
+            obligatoire: c.obligatoire, valeur: c.valeur,
+            x: +c.x.toFixed(4), y: +c.y.toFixed(4),
+            largeur: +c.largeur.toFixed(4), hauteur: +c.hauteur.toFixed(4)
+          };
+          if (c.taille_police) sortie.taille_police = Number(c.taille_police);
+          return sortie;
+        })
+      };
+      const url = URL.createObjectURL(new Blob([JSON.stringify(donnees, null, 2)],
+                                              { type: 'application/json' }));
+      const lien = document.createElement('a');
+      lien.href = url;
+      lien.download = 'champs.json';
+      lien.click();
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
+      dire('champs.json téléchargé. Cliquez aussi sur « Générer le PDF remplissable » si vous voulez le PDF sans passer par Python.');
+    });
+
+    boutonGenerer.addEventListener('click', async () => {
+      if (!pages.length) { dire('Chargez d’abord les pages du document.', true); return; }
+      if (!champs.length) { dire('Ajoutez au moins une zone de texte.', true); return; }
+      if (typeof PDFLib === 'undefined') {
+        dire('Bibliothèque PDF indisponible : vérifiez le dossier vendor/.', true);
+        return;
+      }
+      boutonGenerer.disabled = true;
+      dire('Génération du PDF en cours…');
+      try {
+        const { PDFDocument, PDFName, PDFNumber, PDFString, StandardFonts, rgb } = PDFLib;
+        const pdf = await PDFDocument.create();
+        pdf.setTitle(titre.value || 'Formulaire');
+        const police = await pdf.embedFont(StandardFonts.Helvetica);
+
+        for (const page of pages) {
+          const octets = await page.fichier.arrayBuffer();
+          let image;
+          if (/\.png$/i.test(page.nom) || page.fichier.type === 'image/png') {
+            image = await pdf.embedPng(octets);
+          } else if (/\.jpe?g$/i.test(page.nom) || page.fichier.type === 'image/jpeg') {
+            image = await pdf.embedJpg(octets);
+          } else {
+            throw new Error('Format non pris en charge : ' + page.nom + '. Utilisez les PNG de preparer.py.');
+          }
+          const format = image.width > image.height ? [841.89, 595.28] : [595.28, 841.89];
+          const feuille = pdf.addPage(format);
+          feuille.drawImage(image, { x: 0, y: 0, width: format[0], height: format[1] });
+        }
+
+        const form = pdf.getForm();
+        const nomsVus = new Set();
+        for (const champ of champs) {
+          const numero = Number(champ.page);
+          if (!Number.isInteger(numero) || numero < 1 || numero > pages.length) {
+            throw new Error('Zone « ' + champ.libelle + ' » : page invalide (' + champ.page + ').');
+          }
+          let nom = String(champ.nom || 'champ');
+          if (nomsVus.has(nom)) nom = nom + '_' + champs.indexOf(champ);
+          nomsVus.add(nom);
+
+          const feuille = pdf.getPage(numero - 1);
+          const largeurPage = feuille.getWidth();
+          const hauteurPage = feuille.getHeight();
+          const x = Number(champ.x), y = Number(champ.y);
+          const w = Number(champ.largeur), h = Number(champ.hauteur);
+          if (![x, y, w, h].every(Number.isFinite) || x < 0 || y < 0 ||
+              w <= 0 || h <= 0 || x + w > 1.001 || y + h > 1.001) {
+            throw new Error('Zone « ' + champ.libelle + ' » sort de la page.');
+          }
+
+          const champPdf = form.createTextField(nom);
+          champPdf.setText(String(champ.valeur || ''));
+          champPdf.acroField.setDefaultAppearance('/' + police.name + ' 12 Tf 0 g');
+          champPdf.setFontSize(champ.taille_police || Math.max(8, Math.round(h * hauteurPage * 0.62)));
+          if (champ.type === 'multiline') champPdf.enableMultiline();
+
+          champPdf.addToPage(feuille, {
+            x: x * largeurPage,
+            y: hauteurPage - (y + h) * hauteurPage,
+            width: w * largeurPage,
+            height: h * hauteurPage,
+            borderWidth: 0,
+            borderColor: undefined,
+            backgroundColor: undefined,
+            textColor: rgb(0.06, 0.09, 0.12),
+            font: police
+          });
+
+          const widget = champPdf.acroField.getWidgets()[0];
+          if (widget && champ.libelle) {
+            widget.dict.set(PDFName.of('TU'), PDFString.of(String(champ.libelle)));
+          }
+          if (champ.obligatoire) {
+            const cleFf = PDFName.of('Ff');
+            const actuel = champPdf.acroField.dict.lookup(cleFf);
+            const valeur = actuel instanceof PDFNumber ? actuel.asNumber() : 0;
+            champPdf.acroField.dict.set(cleFf, PDFNumber.of(valeur | 1));
+          }
+        }
+
+        const octets = await pdf.save();
+        const url = URL.createObjectURL(new Blob([octets], { type: 'application/pdf' }));
+        const lien = document.createElement('a');
+        lien.href = url;
+        lien.download = 'formulaire_remplissable.pdf';
+        lien.click();
+        setTimeout(() => URL.revokeObjectURL(url), 60000);
+        dire('PDF généré : formulaire_remplissable.pdf (' + champs.length + ' champs). Ouvrez-le dans remplir.html.');
+      } catch (erreur) {
+        console.error(erreur);
+        dire('Erreur : ' + erreur.message, true);
+      } finally {
+        boutonGenerer.disabled = false;
+      }
+    });
+
+    depot.addEventListener('click', () => inputImages.click());
+    ['dragenter', 'dragover'].forEach(t => depot.addEventListener(t, e => {
+      e.preventDefault(); depot.style.borderColor = 'var(--accent)';
+    }));
+    ['dragleave', 'drop'].forEach(t => depot.addEventListener(t, e => {
+      e.preventDefault(); depot.style.borderColor = 'var(--bordure)';
+    }));
+    depot.addEventListener('drop', e => {
+      const fichiers = [...e.dataTransfer.files].filter(f => f.type.startsWith('image/'));
+      pages.forEach(p => URL.revokeObjectURL(p.url));
+      pages = fichiers.map(f => ({ nom: f.name, fichier: f, url: URL.createObjectURL(f) }));
+      champs = []; effacerSelection(); prochainNumero = 1; tableauCount = 1; quitterModeTableau();
+      rendrePages();
+      dire(pages.length + ' page(s) chargée(s). Tracez une zone sur le document.');
+    });
+
+    function activerBoutons() {
+      boutonExporter.disabled = false;
+      boutonGenerer.disabled = false;
+      barre.hidden = false;
+    }
+    const observer = new MutationObserver(activerBoutons);
+    observer.observe(conteneurPages, { childList: true });
+  </script>
+</body>
+</html>

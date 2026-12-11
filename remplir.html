@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Remplir et imprimer un formulaire</title>
+  <style>
+    :root {
+      --fond: #f4f6f9;
+      --carte: #ffffff;
+      --texte: #18212e;
+      --muet: #64748b;
+      --accent: #2563eb;
+      --accent-fonce: #1d4ed8;
+      --bordure: #d8dee8;
+      --zone: #eef4ff;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--fond);
+      color: var(--texte);
+      font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    }
+    .conteneur { max-width: 900px; margin: 0 auto; padding: 32px 20px 64px; }
+    h1 { margin: 0 0 4px; font-size: 26px; letter-spacing: -0.02em; }
+    .sous-titre { color: var(--muet); margin: 0 0 24px; }
+    .carte {
+      background: var(--carte);
+      border: 1px solid var(--bordure);
+      border-radius: 14px;
+      padding: 22px;
+      box-shadow: 0 2px 10px rgba(20, 35, 60, .05);
+      margin-bottom: 18px;
+    }
+    .depot {
+      border: 2px dashed var(--bordure);
+      border-radius: 12px;
+      padding: 30px 16px;
+      text-align: center;
+      background: var(--zone);
+      transition: border-color .15s, background .15s;
+      cursor: pointer;
+    }
+    .depot.survol { border-color: var(--accent); background: #e0ebff; }
+    .depot input { display: none; }
+    .depot strong { color: var(--accent-fonce); }
+    .depot small { display: block; color: var(--muet); margin-top: 6px; }
+    .barre {
+      display: flex; flex-wrap: wrap; gap: 10px; align-items: center;
+      justify-content: space-between; margin-top: 16px;
+    }
+    .nom-fichier { font-weight: 600; overflow-wrap: anywhere; }
+    button {
+      font: inherit; font-weight: 600; cursor: pointer;
+      border: 1px solid var(--bordure); background: #fff; color: var(--texte);
+      padding: 10px 16px; border-radius: 9px;
+    }
+    button:hover:not(:disabled) { border-color: var(--accent); color: var(--accent-fonce); }
+    button:disabled { opacity: .45; cursor: not-allowed; }
+    button.primaire { background: var(--accent); border-color: var(--accent); color: #fff; }
+    button.primaire:hover:not(:disabled) { background: var(--accent-fonce); color: #fff; }
+    .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
+    .page { border-top: 1px solid var(--bordure); padding-top: 18px; margin-top: 22px; }
+    .page:first-child { border-top: 0; padding-top: 0; margin-top: 0; }
+    .page h2 { font-size: 15px; color: var(--muet); margin: 0 0 12px; text-transform: uppercase; letter-spacing: .08em; }
+    label.champ { display: block; margin-bottom: 14px; }
+    label.champ span { display: block; font-weight: 600; margin-bottom: 5px; font-size: 13px; }
+    textarea, input[type="text"] {
+      width: 100%; font: inherit; padding: 9px 11px;
+      border: 1px solid var(--bordure); border-radius: 8px; color: var(--texte);
+      background: #fff; resize: vertical;
+    }
+    textarea:focus, input[type="text"]:focus {
+      outline: 2px solid rgba(37, 99, 235, .25); border-color: var(--accent);
+    }
+    .message { margin: 12px 0 0; color: var(--muet); font-size: 13px; }
+    .message.erreur { color: #b91c1c; }
+    .vide { color: var(--muet); font-style: italic; }
+    .pied { color: var(--muet); font-size: 13px; margin-top: 24px; }
+    code { background: #e9edf4; padding: 1px 5px; border-radius: 4px; font-size: 12px; }
+  </style>
+</head>
+<body>
+  <div class="conteneur">
+    <h1>Remplir et imprimer un formulaire</h1>
+    <p class="sous-titre">Ouvrez un PDF remplissable, remplissez les zones, puis imprimez ou téléchargez le document complété.</p>
+
+    <div class="carte">
+      <div class="depot" id="depot">
+        <input type="file" id="fichier" accept="application/pdf,.pdf">
+        <strong>Cliquez ici ou déposez un PDF</strong>
+        <small>Le PDF doit contenir des champs de formulaire (généré par <code>generer.py</code>).</small>
+      </div>
+      <div class="barre" id="barre" hidden>
+        <span class="nom-fichier" id="nom-fichier"></span>
+        <button type="button" id="reinitialiser">Changer de document</button>
+      </div>
+    </div>
+
+    <div class="carte" id="zone-formulaire" hidden>
+      <h2 style="margin:0 0 4px;font-size:18px;">Champs à remplir</h2>
+      <p class="message" id="resume"></p>
+      <form id="formulaire"></form>
+      <div class="actions">
+        <button type="button" class="primaire" id="imprimer" disabled>Imprimer le document</button>
+        <button type="button" id="telecharger" disabled>Télécharger le PDF rempli</button>
+      </div>
+      <p class="message" id="message"></p>
+      <p class="message" id="astuce" hidden>
+        Si l'impression ne démarre pas, utilisez le bouton d'impression du lecteur PDF qui s'est ouvert,
+        ou téléchargez le fichier et imprimez-le depuis votre logiciel PDF.
+      </p>
+    </div>
+
+    <p class="pied">Fonctionne hors connexion : la bibliothèque <code>pdf-lib</code> est incluse dans le dossier <code>vendor/</code>.</p>
+  </div>
+
+  <script src="vendor/pdf-lib.min.js"></script>
+  <script>
+    const { PDFDocument, PDFName, PDFNumber, PDFTextField } = PDFLib;
+
+    const depot = document.getElementById('depot');
+    const inputFichier = document.getElementById('fichier');
+    const barre = document.getElementById('barre');
+    const nomFichier = document.getElementById('nom-fichier');
+    const zoneFormulaire = document.getElementById('zone-formulaire');
+    const formulaire = document.getElementById('formulaire');
+    const resume = document.getElementById('resume');
+    const message = document.getElementById('message');
+    const astuce = document.getElementById('astuce');
+    const boutonImprimer = document.getElementById('imprimer');
+    const boutonTelecharger = document.getElementById('telecharger');
+
+    let documentPdf = null;
+    let nomsChamps = [];
+
+    function dire(texte, estErreur = false) {
+      message.textContent = texte;
+      message.classList.toggle('erreur', estErreur);
+    }
+
+    function pageDuWidget(widget, pdfDoc) {
+      try {
+        const ref = widget.P();
+        if (ref && pdfDoc.getPages().some(p => String(p.ref) === String(ref))) {
+          return pdfDoc.getPages().findIndex(p => String(p.ref) === String(ref)) + 1;
+        }
+      } catch (e) { /* champ sans page lisible */ }
+      return 1;
+    }
+
+    const fonctionEstMultiline = function (champ) {
+      try {
+        const ff = champ.acroField.dict.lookup(PDFName.of('Ff'));
+        if (ff instanceof PDFNumber) return ((ff.asNumber() >>> 12) & 1) === 1;
+      } catch (e) { /* ignore */ }
+      return false;
+    };
+
+    async function ouvrir(fichier) {
+      if (!fichier) return;
+      dire('Lecture du PDF…');
+      try {
+        const donnees = await fichier.arrayBuffer();
+        documentPdf = await PDFDocument.load(donnees, { ignoreEncryption: true });
+        const form = documentPdf.getForm();
+        const champs = form.getFields().filter(c => c instanceof PDFTextField);
+
+        nomsChamps = champs.map(c => c.getName());
+        nomFichier.textContent = fichier.name;
+        barre.hidden = false;
+        zoneFormulaire.hidden = false;
+        formulaire.innerHTML = '';
+
+        if (!champs.length) {
+          const p = document.createElement('p');
+          p.className = 'vide';
+          p.textContent = "Aucun champ de texte trouvé dans ce PDF. Vérifiez qu'il s'agit bien d'un formulaire généré par generer.py.";
+          formulaire.appendChild(p);
+          resume.textContent = '0 champ détecté';
+          boutonImprimer.disabled = true;
+          boutonTelecharger.disabled = true;
+          dire('');
+          return;
+        }
+
+        const groupes = new Map();
+        champs.forEach(champ => {
+          const widgets = champ.acroField.getWidgets();
+          const numero = widgets.length ? pageDuWidget(widgets[0], documentPdf) : 1;
+          if (!groupes.has(numero)) groupes.set(numero, []);
+          groupes.get(numero).push(champ);
+        });
+
+        for (const [numero, liste] of [...groupes.entries()].sort((a, b) => a[0] - b[0])) {
+          const bloc = document.createElement('section');
+          bloc.className = 'page';
+          const titre = document.createElement('h2');
+          titre.textContent = 'Page ' + numero;
+          bloc.appendChild(titre);
+
+          liste.forEach(champ => {
+            const nom = champ.getName();
+            let texteLibelle = nom.replace(/_/g, ' ');
+            try {
+              const widget = champ.acroField.getWidgets()[0];
+              const tu = widget.dict.lookup(PDFName.of('TU'));
+              if (tu && typeof tu.decodeText === 'function' && tu.decodeText()) {
+                texteLibelle = tu.decodeText();
+              }
+            } catch (e) { /* libellé technique conservé */ }
+            const libelle = document.createElement('label');
+            libelle.className = 'champ';
+            const span = document.createElement('span');
+            span.textContent = texteLibelle;
+            libelle.appendChild(span);
+
+            const controle = document.createElement('textarea');
+            controle.name = nom;
+            controle.rows = fonctionEstMultiline(champ) ? 3 : 1;
+            controle.placeholder = '';
+            let valeur = '';
+            try { valeur = champ.getText() || ''; } catch (e) { /* vide */ }
+            controle.value = valeur;
+            libelle.appendChild(controle);
+            bloc.appendChild(libelle);
+          });
+          formulaire.appendChild(bloc);
+        }
+
+        resume.textContent = champs.length + ' champ(s) détecté(s) sur ' + groupes.size + ' page(s).';
+        boutonImprimer.disabled = false;
+        boutonTelecharger.disabled = false;
+        dire('');
+      } catch (erreur) {
+        console.error(erreur);
+        dire("Impossible d'ouvrir ce PDF : " + erreur.message, true);
+      }
+    }
+
+    async function pdfRempli() {
+      const form = documentPdf.getForm();
+      const entrees = [...formulaire.querySelectorAll('textarea[name]')];
+      entrees.forEach(entree => {
+        const champ = form.getTextField(entree.name);
+        const valeur = entree.value;
+        if (valeur) champ.setText(valeur);
+        else champ.setText('');
+      });
+      // save() régénère automatiquement les appearances des champs modifiés.
+      return await documentPdf.save();
+    }
+
+    boutonTelecharger.addEventListener('click', async () => {
+      try {
+        dire('Génération du PDF…');
+        const octets = await pdfRempli();
+        const url = URL.createObjectURL(new Blob([octets], { type: 'application/pdf' }));
+        const lien = document.createElement('a');
+        lien.href = url;
+        lien.download = (nomFichier.textContent || 'formulaire').replace(/\.pdf$/i, '') + '_rempli.pdf';
+        lien.click();
+        setTimeout(() => URL.revokeObjectURL(url), 60000);
+        dire('PDF téléchargé.');
+      } catch (erreur) {
+        dire('Erreur : ' + erreur.message, true);
+      }
+    });
+
+    boutonImprimer.addEventListener('click', async () => {
+      try {
+        dire('Préparation de l’impression…');
+        const octets = await pdfRempli();
+        const url = URL.createObjectURL(new Blob([octets], { type: 'application/pdf' }));
+        const fenetre = window.open(url, '_blank');
+        if (fenetre) {
+          setTimeout(() => {
+            try { fenetre.focus(); fenetre.print(); } catch (e) { /* bloqué par le navigateur */ }
+          }, 1200);
+          astuce.hidden = false;
+          dire('Le document rempli s\'est ouvert dans un nouvel onglet.');
+        } else {
+          dire('La fenêtre a été bloquée. Autorisez les fenêtres surgissantes pour ce site.', true);
+          const lien = document.createElement('a');
+          lien.href = url;
+          lien.download = 'formulaire_rempli.pdf';
+          lien.click();
+        }
+      } catch (erreur) {
+        dire('Erreur : ' + erreur.message, true);
+      }
+    });
+
+    document.getElementById('reinitialiser').addEventListener('click', () => {
+      documentPdf = null;
+      nomsChamps = [];
+      inputFichier.value = '';
+      formulaire.innerHTML = '';
+      zoneFormulaire.hidden = true;
+      barre.hidden = true;
+      astuce.hidden = true;
+      dire('');
+    });
+
+    depot.addEventListener('click', () => inputFichier.click());
+    inputFichier.addEventListener('change', e => ouvrir(e.target.files[0]));
+    ['dragenter', 'dragover'].forEach(type => depot.addEventListener(type, e => {
+      e.preventDefault(); depot.classList.add('survol');
+    }));
+    ['dragleave', 'drop'].forEach(type => depot.addEventListener(type, e => {
+      e.preventDefault(); depot.classList.remove('survol');
+    }));
+    depot.addEventListener('drop', e => ouvrir(e.dataTransfer.files[0]));
+  </script>
+</body>
+</html>
